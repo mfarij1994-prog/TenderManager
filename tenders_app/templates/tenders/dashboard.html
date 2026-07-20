@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم المناقصات</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card-stat { border-radius: 15px; padding: 15px; }
+        .status-badge { font-size: 14px; padding: 5px 12px; border-radius: 20px; }
+        .bg-warning-soft { background-color: #fff3cd; }
+        .bg-success-soft { background-color: #d1e7dd; }
+        .bg-danger-soft { background-color: #f8d7da; }
+        .bg-info-soft { background-color: #cff4fc; }
+        .tender-row:hover { background-color: #f1f3f5; transition: 0.3s; }
+        .closing-soon { border-right: 5px solid #dc3545; }
+        .btn-platform { font-size: 12px; padding: 2px 10px; }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <h1 class="text-center mb-4">🏗️ لوحة تحكم المناقصات</h1>
+        <div class="text-center mb-4">
+            <span class="badge bg-dark">سعر الصرف: 1 دولار = {{ usd_rate|default:"غير محدد" }} ليرة سورية</span>
+        </div>
+<!-- شريط البحث والفلتر -->
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <form method="get" class="d-flex">
+            <input type="text" name="search" class="form-control me-2" placeholder="🔍 بحث برقم المناقصة أو الجهة..." value="{{ search_query }}">
+            <button type="submit" class="btn btn-primary">بحث</button>
+        </form>
+    </div>
+    <div class="col-md-6">
+        <form method="get" class="d-flex">
+            <select name="status" class="form-select me-2">
+                <option value="all" {% if current_status == 'all' %}selected{% endif %}>جميع الحالات</option>
+                <option value="draft" {% if current_status == 'draft' %}selected{% endif %}>مسودة</option>
+                <option value="submitted" {% if current_status == 'submitted' %}selected{% endif %}>مرسلة</option>
+                <option value="won" {% if current_status == 'won' %}selected{% endif %}>فائز</option>
+                <option value="lost" {% if current_status == 'lost' %}selected{% endif %}>خاسر</option>
+            </select>
+            <button type="submit" class="btn btn-outline-secondary">تصفية</button>
+            <a href="/" class="btn btn-outline-danger ms-2">إلغاء</a>
+        </form>
+    </div>
+</div>
+        <!-- بطاقات الإحصائيات -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card-stat bg-info-soft text-center">
+                    <h5>📌 المجموع</h5>
+                    <h2>{{ total }}</h2>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card-stat bg-warning-soft text-center">
+                    <h5>✏️ مسودة</h5>
+                    <h2>{{ draft }}</h2>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card-stat bg-primary text-white text-center">
+                    <h5>📤 مرسلة</h5>
+                    <h2>{{ submitted }}</h2>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card-stat bg-success-soft text-center">
+                    <h5>🏆 فائز</h5>
+                    <h2>{{ won }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول المناقصات -->
+        <div class="card shadow">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">📋 قائمة المناقصات (الأقرب للانتهاء أولاً)</h5>
+                <a href="/admin/tenders_app/tender/add/" target="_blank" class="btn btn-sm btn-success">➕ إضافة مناقصة</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>رقم المناقصة</th>
+                            <th>جهة الطرح</th>
+                            <th>المنصة</th>  <!-- العمود الجديد -->
+                            <th>القيمة</th>
+                            <th>بالدولار 💵</th>
+                            <th>تاريخ الإغلاق</th>
+                            <th>الحالة</th>
+                            <th>رابط المنصة</th> <!-- العمود الجديد للزر -->
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tender in tenders %}
+                        <tr class="tender-row">
+                            <td><strong>{{ tender.tender_number }}</strong></td>
+                            <td>{{ tender.issuing_entity }}</td>
+                            <td>{{ tender.account.platform.name }}</td>  <!-- عرض اسم المنصة -->
+                            <td>{{ tender.bid_value }} {{ tender.get_currency_display }}</td>
+                            <td>{{ tender.value_in_usd|floatformat:2|default:"---" }}</td>
+                            <td>
+                                {% if tender.closing_date < now %}
+                                    <span class="text-danger">{{ tender.closing_date|date:"Y-m-d H:i" }}</span>
+                                {% else %}
+                                    {{ tender.closing_date|date:"Y-m-d H:i" }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge 
+                                    {% if tender.status == 'draft' %} bg-secondary
+                                    {% elif tender.status == 'submitted' %} bg-primary
+                                    {% elif tender.status == 'won' %} bg-success
+                                    {% elif tender.status == 'lost' %} bg-danger
+                                    {% endif %}">
+                                    {{ tender.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <!-- زر يفتح رابط المنصة في تبويب جديد -->
+                                <a href="{{ tender.account.platform.url }}" target="_blank" class="btn btn-outline-primary btn-sm btn-platform">
+                                    🔗 فتح المنصة
+                                </a><a href="/tender/{{ tender.id }}/" class="btn btn-outline-info btn-sm btn-platform">📄 تفاصيل</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center py-4">🚀 لا توجد مناقصات مسجلة بعد، أضف أول مناقصة من لوحة Admin!</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="text-center mt-4">
+            <a href="/admin/" class="btn btn-outline-secondary">⚙️ الذهاب إلى لوحة الإدارة (Admin) لإضافة بيانات</a>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

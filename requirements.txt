@@ -1,0 +1,8 @@
+asgiref==3.12.1
+cffi==2.1.0
+cryptography==49.0.0
+Django==6.0.7
+pillow==12.3.0
+pycparser==3.0
+sqlparse==0.5.5
+tzdata==2026.3
